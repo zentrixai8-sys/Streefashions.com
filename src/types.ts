@@ -12,6 +12,12 @@ export interface Product {
   tag?: string;
 }
 
+export interface CartItem {
+  product: Product;
+  quantity: number;
+  selectedSize: string;
+}
+
 export interface Testimonial {
   id: string;
   name: string;

@@ -31,7 +31,10 @@ import {
   BRAND_ADDRESS, 
   DIRECTOR_NAME 
 } from './constants.ts';
+import { Product, CartItem } from './types.ts';
 import { ScrollytellingHero } from './components/ScrollytellingHero';
+import { ShopView } from './components/ShopView';
+import { ProductDetailView } from './components/ProductDetailView';
 
 // --- Components ---
 
@@ -96,54 +99,83 @@ const TextReveal = ({ children, className = "" }: { children: string; className?
   );
 };
 
-const Navbar = () => {
+const Navbar = ({ 
+  cartCount, 
+  onOpenCart, 
+  onNavigate 
+}: { 
+  cartCount: number; 
+  onOpenCart: () => void;
+  onNavigate: (view: 'home' | 'shop') => void;
+}) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 50);
+      // Keep navbar transparent while in the hero section so it doesn't block the cinematic view.
+      // We will trigger the solid navbar after user scrolls past a significant portion, 
+      // or at least 100vh so the initial view is totally clear.
+      setIsScrolled(window.scrollY > window.innerHeight);
     };
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   return (
-    <nav className={`fixed top-0 left-0 w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-brand-beige/90 backdrop-blur-md py-4 shadow-sm' : 'bg-transparent py-6'}`}>
+    <nav className={`fixed top-0 left-0 w-full z-50 transition-all duration-500 ${isScrolled ? 'bg-white/80 backdrop-blur-xl py-3 shadow-sm border-b border-brand-gray/20' : 'bg-transparent py-6'}`}>
       <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
         <motion.div 
+          onClick={() => onNavigate('home')}
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
-          className="text-2xl font-display font-bold tracking-tighter text-brand-ink"
+          className="text-xl md:text-2xl font-display font-bold tracking-tighter text-brand-ink cursor-pointer"
         >
           STREE<span className="text-brand-amber">FASHION</span>
         </motion.div>
 
         {/* Desktop Nav */}
-        <div className="hidden md:flex items-center space-x-12">
-          {NAV_ITEMS.map((item) => (
-            <motion.a 
-              key={item.label} 
-              href={item.href}
-              whileHover={{ scale: 1.05 }}
-              className="text-xs uppercase tracking-widest font-medium hover:text-brand-amber transition-colors"
-            >
-              {item.label}
-            </motion.a>
-          ))}
+        <div className="hidden md:flex items-center space-x-10">
+          <button 
+            onClick={() => onNavigate('home')}
+            className="text-[10px] uppercase tracking-[0.3em] font-bold hover:text-brand-amber transition-colors"
+          >
+            Home
+          </button>
+          <button 
+            onClick={() => onNavigate('shop')}
+            className="text-[10px] uppercase tracking-[0.3em] font-bold text-brand-amber hover:text-brand-ink transition-colors"
+          >
+            Shop All
+          </button>
+          <a href="#about" onClick={() => onNavigate('home')} className="text-[10px] uppercase tracking-[0.3em] font-bold hover:text-brand-amber transition-colors">About</a>
+          <a href="#contact" onClick={() => onNavigate('home')} className="text-[10px] uppercase tracking-[0.3em] font-bold hover:text-brand-amber transition-colors">Contact</a>
+          
           <motion.button 
+            onClick={onOpenCart}
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.95 }}
-            className="p-2 relative"
+            className="p-2 relative ml-4"
           >
-            <ShoppingBag size={20} />
-            <span className="absolute -top-1 -right-1 bg-brand-amber text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center">0</span>
+            <ShoppingBag size={18} />
+            {cartCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-brand-amber text-white text-[8px] w-3.5 h-3.5 rounded-full flex items-center justify-center font-bold">
+                {cartCount}
+              </span>
+            )}
           </motion.button>
         </div>
 
         {/* Mobile Toggle */}
         <div className="md:hidden flex items-center space-x-4">
-          <ShoppingBag size={20} />
+          <button onClick={onOpenCart} className="relative">
+            <ShoppingBag size={20} />
+            {cartCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-brand-amber text-white text-[8px] w-3.5 h-3.5 rounded-full flex items-center justify-center font-bold">
+                {cartCount}
+              </span>
+            )}
+          </button>
           <button onClick={() => setIsOpen(!isOpen)}>
             {isOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
@@ -160,16 +192,9 @@ const Navbar = () => {
             className="md:hidden bg-brand-beige overflow-hidden border-t border-brand-gray"
           >
             <div className="flex flex-col p-6 space-y-6">
-              {NAV_ITEMS.map((item) => (
-                <a 
-                  key={item.label} 
-                  href={item.href}
-                  onClick={() => setIsOpen(false)}
-                  className="text-lg font-display uppercase tracking-wider"
-                >
-                  {item.label}
-                </a>
-              ))}
+              <button onClick={() => { onNavigate('home'); setIsOpen(false); }} className="text-left text-lg font-display uppercase tracking-wider">Home</button>
+              <button onClick={() => { onNavigate('shop'); setIsOpen(false); }} className="text-left text-lg font-display uppercase tracking-wider text-brand-amber">Shop All</button>
+              <button onClick={() => { onNavigate('home'); setIsOpen(false); }} className="text-left text-lg font-display uppercase tracking-wider">About</button>
             </div>
           </motion.div>
         )}
@@ -180,7 +205,15 @@ const Navbar = () => {
 
 // Old Hero removed for ScrollytellingHero integration
 
-const FeaturedCollection = () => {
+const FeaturedCollection = ({ 
+  onAddToCart,
+  onExploreAll,
+  onProductClick
+}: { 
+  onAddToCart: (product: Product) => void;
+  onExploreAll: () => void;
+  onProductClick: (product: Product) => void;
+}) => {
   return (
     <section id="collection" className="py-24 md:py-40 bg-white">
       <div className="container mx-auto px-6">
@@ -199,13 +232,13 @@ const FeaturedCollection = () => {
               <TextReveal><span className="font-serif italic font-light text-brand-ink/40">ESSENTIALS</span></TextReveal>
             </h2>
           </div>
-          <motion.a 
-            href="#"
+          <motion.button 
+            onClick={onExploreAll}
             whileHover={{ x: 10 }}
-            className="text-xs uppercase tracking-[0.3em] font-bold flex items-center mt-8 md:mt-0 group"
+            className="text-xs uppercase tracking-[0.3em] font-bold flex items-center mt-8 md:mt-0 group cursor-pointer"
           >
             Explore All Drops <ArrowRight className="ml-3 group-hover:translate-x-2 transition-transform duration-300" size={16} />
-          </motion.a>
+          </motion.button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10 md:gap-16">
@@ -218,22 +251,22 @@ const FeaturedCollection = () => {
               transition={{ delay: idx * 0.1, duration: 0.8 }}
               className="group"
             >
-              <div className="relative overflow-hidden aspect-[3/4] bg-brand-gray mb-8 rounded-[2rem] shadow-sm hover:shadow-2xl transition-shadow duration-500">
+              <div className="relative overflow-hidden aspect-[3/4] bg-brand-gray mb-8 rounded-[2rem] shadow-sm hover:shadow-2xl transition-shadow duration-500 cursor-pointer">
                 <img 
                   src={product.image} 
                   alt={product.name} 
                   className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110"
+                  onClick={() => onProductClick(product)}
                   referrerPolicy="no-referrer"
                 />
-                <div className="absolute inset-0 bg-brand-ink/60 translate-y-full group-hover:translate-y-0 transition-transform duration-500 flex flex-col items-center justify-center p-10 text-center">
-                  <p className="text-white/60 text-[10px] uppercase tracking-[0.4em] mb-4">Click to view</p>
-                  <h4 className="text-white text-xl font-display font-bold uppercase tracking-widest mb-8">{product.name}</h4>
+                <div className="absolute inset-x-0 bottom-0 p-8 translate-y-full group-hover:translate-y-0 transition-transform duration-500 flex flex-col items-center justify-end bg-gradient-to-t from-brand-ink/80 to-transparent">
                   <motion.button 
+                    onClick={(e) => { e.stopPropagation(); onAddToCart(product); }}
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
-                    className="bg-white text-brand-ink px-8 py-4 text-[10px] uppercase tracking-[0.2em] font-bold"
+                    className="w-full bg-white text-brand-ink px-8 py-4 text-[10px] uppercase tracking-[0.2em] font-bold shadow-xl flex items-center justify-center space-x-2"
                   >
-                    Select Size
+                    <ShoppingBag size={14} /> <span>Quick Add</span>
                   </motion.button>
                 </div>
                 {product.tag && (
@@ -244,9 +277,9 @@ const FeaturedCollection = () => {
                   </div>
                 )}
               </div>
-              <div className="flex justify-between items-end px-2">
+              <div className="flex justify-between items-end px-2 cursor-pointer" onClick={() => onProductClick(product)}>
                 <div>
-                  <h3 className="text-sm uppercase tracking-[0.2em] font-bold mb-2 group-hover:text-brand-amber transition-colors duration-300">{product.name}</h3>
+                  <h3 className="text-sm uppercase tracking-[0.2em] font-bold mb-2 group-hover:text-brand-amber transition-colors duration-300 line-clamp-1">{product.name}</h3>
                   <div className="flex items-center space-x-3 opacity-40">
                     <span className="text-[10px] uppercase tracking-widest">{product.category}</span>
                     <span className="w-1 h-1 bg-brand-ink rounded-full" />
@@ -266,85 +299,114 @@ const FeaturedCollection = () => {
 };
 
 const AboutBrand = () => {
-  return (
-    <section id="about" className="py-24 md:py-40 bg-brand-beige border-y border-brand-gray overflow-hidden">
-      <div className="container mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-16 lg:gap-32 items-center">
-        <div className="relative perspective-1000">
-          <motion.div 
-            initial={{ rotateY: -20, opacity: 0, scale: 0.9 }}
-            whileInView={{ rotateY: 0, opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 1.5, ease: [0.33, 1, 0.68, 1] }}
-            className="rounded-[3rem] md:rounded-[5rem] overflow-hidden aspect-[4/5] shadow-[0_50px_100px_-20px_rgba(0,0,0,0.2)]"
-          >
-            <motion.img 
-              whileHover={{ scale: 1.05 }}
-              transition={{ duration: 1 }}
-              src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&q=80&w=800" 
-              alt="Brand Story" 
-              className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all duration-1000"
-              referrerPolicy="no-referrer"
-            />
-          </motion.div>
-          
-          <motion.div 
-            initial={{ scale: 0, rotate: -45 }}
-            whileInView={{ scale: 1, rotate: 0 }}
-            viewport={{ once: true }}
-            transition={{ type: "spring", damping: 15, delay: 0.5 }}
-            className="absolute -bottom-8 -right-8 md:-bottom-16 md:-right-16 bg-brand-amber text-white w-32 h-32 md:w-48 md:h-48 rounded-full flex flex-col items-center justify-center shadow-2xl"
-          >
-             <span className="text-[8px] md:text-xs uppercase tracking-[0.4em] opacity-60 mb-1">Legacy</span>
-             <span className="text-xl md:text-3xl font-display font-bold">EST. 2023</span>
-          </motion.div>
+  const containerRef = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ["start end", "end start"]
+  });
 
-          <div className="absolute top-1/2 -left-20 -translate-y-1/2 hidden xl:block">
+  const y1 = useTransform(scrollYProgress, [0, 1], [0, -100]);
+  const y2 = useTransform(scrollYProgress, [0, 1], [0, 100]);
+
+  return (
+    <section id="about" ref={containerRef} className="py-32 md:py-56 bg-brand-ink text-brand-beige overflow-hidden relative">
+      <div className="absolute inset-0 opacity-5 pointer-events-none">
+        <div className="absolute top-0 left-0 w-full h-full bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')]" />
+      </div>
+
+      <div className="container mx-auto px-6 relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 lg:gap-24 items-start">
+          {/* Left Column - Imagery */}
+          <div className="lg:col-span-5 relative">
             <motion.div 
-              animate={{ y: [0, -20, 0] }}
-              transition={{ duration: 4, repeat: Infinity }}
-              className="text-[10vw] font-display font-outline text-transparent opacity-10 tracking-tighter"
-              style={{ WebkitTextStroke: '1px var(--color-brand-ink)' }}
+              style={{ y: y1 }}
+              className="rounded-3xl overflow-hidden aspect-[3/4] shadow-2xl relative z-10"
             >
-              CRAFT
+              <img 
+                src="https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&q=80&w=800" 
+                alt="Elegance" 
+                className="w-full h-full object-cover"
+              />
+            </motion.div>
+            <motion.div 
+              style={{ y: y2 }}
+              className="absolute -bottom-20 -right-10 w-2/3 rounded-3xl overflow-hidden aspect-square shadow-2xl z-20 border-8 border-brand-ink hidden md:block"
+            >
+              <img 
+                src="https://images.unsplash.com/photo-1441984904996-e0b6ba687e04?auto=format&fit=crop&q=80&w=600" 
+                alt="Detail" 
+                className="w-full h-full object-cover"
+              />
             </motion.div>
           </div>
-        </div>
-        
-        <div className="flex flex-col justify-center">
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 1 }}
-          >
-            <motion.span 
-              className="text-xs uppercase tracking-[0.6em] font-light text-brand-amber mb-8 block"
+
+          {/* Right Column - Content */}
+          <div className="lg:col-span-7 pt-12 lg:pt-0">
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-100px" }}
+              variants={{
+                hidden: { opacity: 0 },
+                visible: {
+                  opacity: 1,
+                  transition: { staggerChildren: 0.2, delayChildren: 0.1 }
+                }
+              }}
             >
-              The Visionary
-            </motion.span>
-            <h2 className="text-4xl md:text-7xl font-display font-bold tracking-tighter mb-8 md:mb-10 leading-[0.9]">
-              <TextReveal>PIONEERED BY</TextReveal>
-              <TextReveal><span className="text-brand-amber">{DIRECTOR_NAME.toUpperCase()}</span></TextReveal>
-              <TextReveal>IN SUHELA.</TextReveal>
-            </h2>
-            <p className="text-lg md:text-xl text-brand-ink/70 font-light leading-relaxed mb-6 md:mb-8 max-w-xl">
-              Stree Fashion was born from a vision to bridge the gap between high-end global fashion and the vibrant urban spirit of our local community. We believe that style is a language, and everyone deserves to speak it with confidence and luxury.
-            </p>
-            <p className="text-base md:text-lg text-brand-ink/50 font-light leading-relaxed mb-10 md:mb-12 max-w-lg">
-              Every curated piece is a testament to our commitment to craftsmanship, durability, and the evolving edge of modern high-street aesthetics.
-            </p>
-            
-            <div className="grid grid-cols-2 gap-8 md:gap-16 border-t border-brand-gray pt-10 md:pt-12">
-              <motion.div whileHover={{ y: -5 }}>
-                <div className="text-3xl md:text-5xl font-display font-bold mb-2 md:mb-3 tracking-tighter">10K+</div>
-                <div className="text-[8px] md:text-[10px] uppercase tracking-[0.4em] opacity-40">Client Base</div>
+              <motion.span 
+                variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.8 } } }}
+                className="text-xs uppercase tracking-[0.8em] text-brand-amber font-semibold mb-8 block"
+              >
+                The Heritage of Stree
+              </motion.span>
+              <motion.h2 
+                variants={{ hidden: { opacity: 0, y: 30 }, visible: { opacity: 1, y: 0, transition: { duration: 1, ease: [0.16, 1, 0.3, 1] } } }}
+                className="text-5xl md:text-8xl font-display font-bold tracking-tighter leading-[0.85] mb-12"
+              >
+                MODERN <br />
+                <span className="text-transparent font-outline" style={{ WebkitTextStroke: '1px var(--color-brand-beige)' }}>CRAFTSMANSHIP</span><br />
+                MEETS VISION.
+              </motion.h2>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-12 mb-16">
+                <motion.div variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.8 } } }}>
+                  <h3 className="text-lg font-display font-bold uppercase tracking-widest mb-4 flex items-center">
+                    <span className="w-8 h-[1px] bg-brand-amber mr-4" /> The Vision
+                  </h3>
+                  <p className="text-brand-beige/60 font-light leading-relaxed">
+                    Founded in Suhela by Sanjay Verma, Stree Fashion began as an ambitious attempt to synthesize traditional luxury with the raw energy of modern streetwear. We don't just sell clothes; we curate a lifestyle for the bold.
+                  </p>
+                </motion.div>
+                <motion.div variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.8 } } }}>
+                  <h3 className="text-lg font-display font-bold uppercase tracking-widest mb-4 flex items-center">
+                    <span className="w-8 h-[1px] bg-brand-amber mr-4" /> The Standard
+                  </h3>
+                  <p className="text-brand-beige/60 font-light leading-relaxed">
+                    Every thread, every seam, and every silhouette is exhaustively reviewed to ensure it meets our uncompromising standards of excellence and durability in the urban jungle.
+                  </p>
+                </motion.div>
+              </div>
+
+              <motion.div 
+                variants={{ hidden: { opacity: 0, scale: 0.95 }, visible: { opacity: 1, scale: 1, transition: { duration: 1 } } }}
+                className="border-t border-brand-beige/10 pt-16 flex flex-wrap gap-12 md:gap-24"
+              >
+                <div>
+                  <div className="text-4xl md:text-6xl font-display font-bold tracking-tighter mb-2">2023</div>
+                  <div className="text-[10px] uppercase tracking-[0.4em] opacity-40">Establishment</div>
+                </div>
+                <div>
+                  <div className="text-4xl md:text-6xl font-display font-bold tracking-tighter mb-2">Suhela</div>
+                  <div className="text-[10px] uppercase tracking-[0.4em] opacity-40">Hometown Roots</div>
+                </div>
+                <div>
+                  <div className="text-4xl md:text-6xl font-display font-bold tracking-tighter mb-2">∞</div>
+                  <div className="text-[10px] uppercase tracking-[0.4em] opacity-40">Style Limits</div>
+                </div>
               </motion.div>
-              <motion.div whileHover={{ y: -5 }}>
-                <div className="text-3xl md:text-5xl font-display font-bold mb-2 md:mb-3 tracking-tighter">500+</div>
-                <div className="text-[8px] md:text-[10px] uppercase tracking-[0.4em] opacity-40">Unique IDs</div>
-              </motion.div>
-            </div>
-          </motion.div>
+            </motion.div>
+          </div>
         </div>
       </div>
     </section>
@@ -530,18 +592,30 @@ const Contact = () => {
     <section id="contact" className="py-32 bg-brand-beige">
       <div className="container mx-auto px-6">
         <div className="bg-white rounded-[2rem] md:rounded-[4rem] overflow-hidden shadow-2xl grid grid-cols-1 lg:grid-cols-2">
-          <div className="p-8 md:p-16 lg:p-20 flex flex-col justify-center">
+          <motion.div 
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, margin: "-100px" }}
+            variants={{
+              hidden: { opacity: 0 },
+              visible: { opacity: 1, transition: { staggerChildren: 0.15 } }
+            }}
+            className="p-8 md:p-16 lg:p-20 flex flex-col justify-center"
+          >
             <motion.span 
-              initial={{ opacity: 0 }}
-              whileInView={{ opacity: 1 }}
-              viewport={{ once: true }}
+              variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}
               className="text-xs uppercase tracking-[0.4em] font-light text-brand-amber mb-4 block"
             >
               Get In Touch
             </motion.span>
-            <h2 className="text-4xl md:text-5xl font-display font-bold tracking-tighter mb-8 md:mb-12">FIND <span className="font-serif italic font-light">US</span></h2>
+            <motion.h2 
+              variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0 } }}
+              className="text-4xl md:text-5xl font-display font-bold tracking-tighter mb-8 md:mb-12"
+            >
+              FIND <span className="font-serif italic font-light">US</span>
+            </motion.h2>
             
-            <div className="space-y-8 md:space-y-10">
+            <motion.div variants={{ hidden: { opacity: 0, x: -20 }, visible: { opacity: 1, x: 0 } }} className="space-y-8 md:space-y-10">
               <div className="flex items-start">
                 <div className="w-12 h-12 bg-brand-beige rounded-full flex items-center justify-center shrink-0 mr-6">
                   <MapPin size={24} className="text-brand-amber" />
@@ -573,26 +647,59 @@ const Contact = () => {
                   <Facebook size={20} />
                 </motion.a>
               </div>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
 
-          <div className="h-full relative min-h-[300px] lg:min-h-[400px]">
-            {/* Mock Map Background */}
-            <div className="absolute inset-0 bg-brand-gray overflow-hidden">
-               <img 
-                 src="https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?auto=format&fit=crop&q=80&w=800" 
-                 alt="Map" 
-                 className="w-full h-full object-cover opacity-30 grayscale"
-                 referrerPolicy="no-referrer"
-               />
-               <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="bg-brand-ink text-white p-6 rounded-3xl shadow-2xl relative">
-                     <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-brand-ink rotate-45" />
-                     <div className="text-xs uppercase tracking-widest font-bold">STREE FASHION HO</div>
-                     <div className="text-[10px] opacity-60">Suhela, Near Petrol Pump</div>
-                  </div>
-               </div>
-            </div>
+          <div className="bg-brand-ink p-8 md:p-16 lg:p-20 text-brand-beige flex flex-col justify-center">
+            <motion.form 
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-100px" }}
+              variants={{
+                hidden: { opacity: 0 },
+                visible: { opacity: 1, transition: { staggerChildren: 0.15, delayChildren: 0.3 } }
+              }}
+              className="space-y-6 md:space-y-8"
+              onSubmit={(e) => e.preventDefault()}
+            >
+              <h3 className="text-2xl font-display font-light tracking-widest uppercase mb-8">Send a Message</h3>
+              
+              <motion.div variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}>
+                <label className="block text-[10px] uppercase tracking-widest mb-2 opacity-50">Name</label>
+                <input 
+                  type="text" 
+                  className="w-full bg-transparent border-b border-brand-beige/20 py-3 focus:outline-none focus:border-brand-amber text-sm font-light transition-colors"
+                  placeholder="John Doe"
+                />
+              </motion.div>
+
+              <motion.div variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}>
+                <label className="block text-[10px] uppercase tracking-widest mb-2 opacity-50">Contact info</label>
+                <input 
+                  type="text" 
+                  className="w-full bg-transparent border-b border-brand-beige/20 py-3 focus:outline-none focus:border-brand-amber text-sm font-light transition-colors"
+                  placeholder="Email or Phone number"
+                />
+              </motion.div>
+
+              <motion.div variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}>
+                <label className="block text-[10px] uppercase tracking-widest mb-2 opacity-50">Message</label>
+                <input 
+                  type="text" 
+                  className="w-full bg-transparent border-b border-brand-beige/20 py-3 focus:outline-none focus:border-brand-amber text-sm font-light transition-colors"
+                  placeholder="How can we help?"
+                />
+              </motion.div>
+
+              <motion.button 
+                variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0 } }}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                className="mt-12 bg-brand-amber text-white px-10 py-5 text-[10px] uppercase tracking-[0.3em] font-bold shadow-2xl hover:bg-white hover:text-brand-ink transition-colors w-full"
+              >
+                Send Message
+              </motion.button>
+            </motion.form>
           </div>
         </div>
       </div>
@@ -667,34 +774,197 @@ const Footer = () => {
   );
 };
 
+// --- Cart Sidebar ---
+
+const CartSidebar = ({ 
+  isOpen, 
+  onClose, 
+  cartItems, 
+  onRemoveItem 
+}: { 
+  isOpen: boolean; 
+  onClose: () => void;
+  cartItems: CartItem[];
+  onRemoveItem: (index: number) => void;
+}) => {
+  const total = cartItems.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <>
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="fixed inset-0 bg-brand-ink/40 backdrop-blur-sm z-[100]"
+          />
+          <motion.div 
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: "spring", damping: 25, stiffness: 200 }}
+            className="fixed top-0 right-0 w-full md:w-[450px] h-full bg-white z-[101] flex flex-col shadow-2xl"
+          >
+            <div className="flex items-center justify-between p-6 md:p-8 border-b border-brand-gray/30">
+              <h2 className="text-xl font-display font-bold tracking-widest uppercase">Your Archive <span className="text-brand-amber">({cartItems.length})</span></h2>
+              <button onClick={onClose} className="p-2 hover:bg-brand-beige rounded-full transition-colors">
+                <X size={24} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 md:p-8">
+              {cartItems.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center opacity-50">
+                  <ShoppingBag size={48} className="mb-6 opacity-20" />
+                  <p className="text-sm uppercase tracking-widest font-bold">Your cart is empty</p>
+                  <p className="text-xs mt-2 font-light">Explore the collection to add items.</p>
+                </div>
+              ) : (
+                <div className="space-y-8">
+                  {cartItems.map((item, index) => (
+                    <div key={`${item.product.id}-${index}`} className="flex gap-6 group">
+                      <div className="w-24 h-32 bg-brand-beige rounded-xl overflow-hidden shrink-0">
+                        <img src={item.product.image} alt={item.product.name} className="w-full h-full object-cover" />
+                      </div>
+                      <div className="flex-1 flex flex-col justify-between py-1">
+                        <div>
+                          <div className="flex justify-between items-start">
+                            <h3 className="text-sm uppercase tracking-wider font-bold pr-4">{item.product.name}</h3>
+                            <button onClick={() => onRemoveItem(index)} className="opacity-40 hover:opacity-100 hover:text-red-500 transition-all">
+                              <X size={16} />
+                            </button>
+                          </div>
+                          <p className="text-[10px] uppercase tracking-widest text-brand-ink/40 mt-1">Size: {item.selectedSize}</p>
+                          <p className="text-[10px] uppercase tracking-widest text-brand-ink/40 mt-1">Qty: {item.quantity}</p>
+                        </div>
+                        <p className="text-sm font-bold font-display tracking-widest">₹{item.product.price.toLocaleString()}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {cartItems.length > 0 && (
+              <div className="p-6 md:p-8 border-t border-brand-gray/30 bg-brand-beige/30">
+                <div className="flex justify-between items-center mb-6">
+                  <span className="text-xs uppercase tracking-widest font-bold">Subtotal</span>
+                  <span className="text-xl font-display font-bold tracking-widest">₹{total.toLocaleString()}</span>
+                </div>
+                <button className="w-full bg-brand-ink text-white py-5 text-xs uppercase tracking-[0.3em] font-bold hover:bg-brand-amber transition-colors shadow-xl">
+                  Proceed to Checkout
+                </button>
+              </div>
+            )}
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+};
+
 // --- Main App ---
 
 export default function App() {
-  const [isLoading, setIsLoading] = useState(true);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [currentView, setCurrentView] = useState<'home' | 'shop' | 'product'>('home');
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+
+  const handleAddToCart = (product: Product, size: string = 'L') => {
+    setCartItems(prev => [...prev, { product, quantity: 1, selectedSize: size }]);
+    setIsCartOpen(true);
+  };
+
+  const handleRemoveFromCart = (index: number) => {
+    setCartItems(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleNavigate = (view: 'home' | 'shop') => {
+    setCurrentView(view);
+    window.scrollTo(0, 0);
+  };
+
+  const handleProductClick = (product: Product) => {
+    setSelectedProduct(product);
+    setCurrentView('product');
+    window.scrollTo(0, 0);
+  };
 
   return (
-    <div className="bg-brand-beige">
-      <AnimatePresence>
-        {isLoading && <Preloader onFinish={() => setIsLoading(false)} />}
-      </AnimatePresence>
+    <div className="bg-brand-beige min-h-screen">
+      <Navbar 
+        cartCount={cartItems.length} 
+        onOpenCart={() => setIsCartOpen(true)} 
+        onNavigate={handleNavigate}
+      />
       
-      {!isLoading && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 1 }}
-        >
-          <Navbar />
-          <ScrollytellingHero />
-          <FeaturedCollection />
-          <AboutBrand />
-          <WhyChooseUs />
-          <ProductGallery />
-          <Testimonials />
-          <Contact />
-          <Footer />
-        </motion.div>
-      )}
+      <AnimatePresence mode="wait">
+        {currentView === 'home' && (
+          <motion.div
+            key="home"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.5 }}
+          >
+            <ScrollytellingHero />
+            <FeaturedCollection 
+              onAddToCart={(p) => handleAddToCart(p, 'L')} 
+              onExploreAll={() => handleNavigate('shop')}
+              onProductClick={handleProductClick}
+            />
+            <AboutBrand />
+            <WhyChooseUs />
+            <ProductGallery />
+            <Testimonials />
+            <Contact />
+            <Footer />
+          </motion.div>
+        )}
+
+        {currentView === 'shop' && (
+          <motion.div
+            key="shop"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.5 }}
+          >
+            <ShopView 
+              onProductClick={handleProductClick}
+              onAddToCart={(p) => handleAddToCart(p, 'L')}
+            />
+            <Footer />
+          </motion.div>
+        )}
+
+        {currentView === 'product' && selectedProduct && (
+          <motion.div
+            key="product"
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.5 }}
+          >
+            <ProductDetailView 
+              product={selectedProduct}
+              onBack={() => handleNavigate('shop')}
+              onAddToCart={handleAddToCart}
+            />
+            <Footer />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <CartSidebar 
+        isOpen={isCartOpen} 
+        onClose={() => setIsCartOpen(false)} 
+        cartItems={cartItems}
+        onRemoveItem={handleRemoveFromCart}
+      />
     </div>
   );
 }

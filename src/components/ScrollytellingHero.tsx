@@ -11,8 +11,6 @@ export const ScrollytellingHero = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [images, setImages] = useState<HTMLImageElement[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
-  const [loadingProgress, setLoadingProgress] = useState(0);
-
   // Scroll tracking
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -29,32 +27,28 @@ export const ScrollytellingHero = () => {
   // Map scroll (0-1) to frame index (0-191)
   const frameIndex = useTransform(smoothProgress, [0, 1], [0, TOTAL_FRAMES - 1]);
 
-  // Preload images
+  // Preload images - FAST MODE
   useEffect(() => {
-    let loadedCount = 0;
-    const loadedImages: HTMLImageElement[] = [];
-
     const preloadImages = async () => {
       // Create a sequence array to track loading
       const sequence = Array.from({ length: TOTAL_FRAMES }, (_, i) => i + 1);
+      const newImages: HTMLImageElement[] = [];
       
       for (const i of sequence) {
         const img = new Image();
         img.src = `${FRAME_DIRECTORY}${String(i).padStart(5, '0')}.png`;
-        img.onload = () => {
-          loadedCount++;
-          setLoadingProgress(Math.floor((loadedCount / TOTAL_FRAMES) * 100));
-          if (loadedCount === TOTAL_FRAMES) {
-            setImages(loadedImages);
-            setIsLoaded(true);
-          }
-        };
-        img.onerror = () => {
-          loadedCount++; // Still count as 'processed' to avoid hanging
-          if (loadedCount === TOTAL_FRAMES) setIsLoaded(true);
-        };
-        loadedImages.push(img);
+        
+        // As soon as the first frame is downloaded, we mark the hero as loaded to unblock the page
+        if (i === 1) {
+          img.onload = () => setIsLoaded(true);
+          img.onerror = () => setIsLoaded(true); // Don't hang if missing
+        }
+        
+        newImages.push(img);
       }
+      
+      // Set the images array immediately so drawFrame has a reference to all objects
+      setImages(newImages);
     };
 
     preloadImages();
@@ -68,8 +62,27 @@ export const ScrollytellingHero = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const img = images[Math.floor(index)];
+    // High Quality Smoothing
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    let targetIndex = Math.floor(index);
+    let img = images[targetIndex];
     if (!img) return;
+
+    // Fallback logic: if the target frame hasn't finished downloading (e.g., fast scrolling),
+    // we find the closest previous frame that IS loaded to prevent flashing/blanking.
+    if (!img.complete || img.naturalWidth === 0) {
+      for (let i = targetIndex - 1; i >= 0; i--) {
+        if (images[i] && images[i].complete && images[i].naturalWidth > 0) {
+          img = images[i];
+          break;
+        }
+      }
+    }
+
+    // If we couldn't find ANY loaded frame (should be impossible since frame 1 is guaranteed)
+    if (!img.complete || img.naturalWidth === 0) return;
 
     // Clear canvas
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -80,11 +93,16 @@ export const ScrollytellingHero = () => {
     const imgWidth = img.width;
     const imgHeight = img.height;
     
-    const ratio = Math.min(canvasWidth / imgWidth, canvasHeight / imgHeight);
+    const ratio = Math.max(canvasWidth / imgWidth, canvasHeight / imgHeight);
     const newWidth = imgWidth * ratio;
     const newHeight = imgHeight * ratio;
+    
+    // Center horizontally perfectly
     const x = (canvasWidth - newWidth) / 2;
-    const y = (canvasHeight - newHeight) / 2;
+    
+    // Instead of perfect vertical centering which cuts off the top on wide screens, 
+    // we align it closer to the top (e.g., 20% from the top) so the garments are visible.
+    const y = (canvasHeight - newHeight) * 0.15; 
 
     ctx.drawImage(img, x, y, newWidth, newHeight);
   }, [images]);
@@ -124,25 +142,9 @@ export const ScrollytellingHero = () => {
           STREET WEAR
         </motion.div>
 
-        {/* Loading State */}
-        {!isLoaded && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center z-[100] bg-[#f5f5f0]">
-             <div className="w-48 h-[px] bg-brand-ink/10 relative overflow-hidden mb-4">
-                <motion.div 
-                  initial={{ x: '-100%' }}
-                  animate={{ x: `${loadingProgress - 100}%` }}
-                  className="absolute inset-0 bg-brand-amber"
-                />
-             </div>
-             <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-brand-ink/40">
-               EXPERIENCE LOADING {loadingProgress}%
-             </p>
-          </div>
-        )}
-
         <canvas 
           ref={canvasRef}
-          className="w-full h-full object-contain pointer-events-none z-10"
+          className="w-full h-full object-cover pointer-events-none z-10"
           style={{ width: '100vw', height: '100vh' }}
         />
 

@@ -62,6 +62,51 @@ export const PRODUCTS: Product[] = [
     price: 1999,
     category: "Pants",
     image: "https://images.unsplash.com/photo-1473966968600-fa804b869620?auto=format&fit=crop&q=80&w=800"
+  },
+  {
+    id: "p7",
+    name: "Vintage Denim Jacket",
+    price: 4999,
+    category: "Denim",
+    image: "https://images.unsplash.com/photo-1576905333552-3253b20755bd?auto=format&fit=crop&q=80&w=800",
+    tag: "Vintage"
+  },
+  {
+    id: "p8",
+    name: "Urban Explorer Sneakers",
+    price: 8999,
+    category: "Footwear",
+    image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&q=80&w=800",
+    tag: "Pro-Series"
+  },
+  {
+    id: "p9",
+    name: "Midnight Aviators",
+    price: 2999,
+    category: "Accessories",
+    image: "https://images.unsplash.com/photo-1572635196237-14b3f281503f?auto=format&fit=crop&q=80&w=800"
+  },
+  {
+    id: "p10",
+    name: "Core Essential Beanie",
+    price: 999,
+    category: "Headwear",
+    image: "https://images.unsplash.com/photo-1576871337622-983ef3c41037?auto=format&fit=crop&q=80&w=800"
+  },
+  {
+    id: "p11",
+    name: "Amber Chronograph",
+    price: 15999,
+    category: "Watches",
+    image: "https://images.unsplash.com/photo-1524592094714-0f0654e20314?auto=format&fit=crop&q=80&w=800",
+    tag: "Luxury"
+  },
+  {
+    id: "p12",
+    name: "Arctic Puffer Vest",
+    price: 6499,
+    category: "Seasonal",
+    image: "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&q=80&w=800"
   }
 ];
 
