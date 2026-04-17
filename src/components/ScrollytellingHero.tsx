@@ -95,14 +95,20 @@ export const ScrollytellingHero = () => {
     let img = imagesRef.current[targetIndex];
 
     // Priority Loading: If the user scrolls here but it's not loaded, 
-    // trigger a background network fetch for this specific image right away.
+    // trigger a background network fetch for this specific image right away, AND SAVE IT.
     if (!img) {
-      const tempImg = new Image();
-      tempImg.src = `${FRAME_DIRECTORY}${String(targetIndex + 1).padStart(5, '0')}.png`;
+      img = new Image();
+      img.src = `${FRAME_DIRECTORY}${String(targetIndex + 1).padStart(5, '0')}.png`;
+      imagesRef.current[targetIndex] = img;
+      
+      // When this priority image finishes loading, force a redraw so it snaps into place
+      img.onload = () => {
+        requestAnimationFrame(() => drawFrame(frameIndex.get()));
+      };
     }
 
     // Fallback logic: find closest previous frame that IS loaded
-    if (!img || !img.complete || img.naturalWidth === 0) {
+    if (!img.complete || img.naturalWidth === 0) {
       let found = false;
       for (let i = targetIndex - 1; i >= 0; i--) {
         if (imagesRef.current[i] && imagesRef.current[i].complete && imagesRef.current[i].naturalWidth > 0) {
