@@ -9,7 +9,7 @@ const FRAME_DIRECTORY = '/photos/';
 export const ScrollytellingHero = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [images, setImages] = useState<HTMLImageElement[]>([]);
+  const imagesRef = useRef<HTMLImageElement[]>(new Array(TOTAL_FRAMES).fill(null));
   const [isLoaded, setIsLoaded] = useState(false);
   // Scroll tracking
   const { scrollYProgress } = useScroll({
@@ -27,37 +27,65 @@ export const ScrollytellingHero = () => {
   // Map scroll (0-1) to frame index (0-191)
   const frameIndex = useTransform(smoothProgress, [0, 1], [0, TOTAL_FRAMES - 1]);
 
-  // Preload images - FAST MODE
+  // Preload images - SEQUENTIAL & PRIORITIZED
   useEffect(() => {
-    const preloadImages = async () => {
-      // Create a sequence array to track loading
-      const sequence = Array.from({ length: TOTAL_FRAMES }, (_, i) => i + 1);
-      const newImages: HTMLImageElement[] = [];
-      
-      for (const i of sequence) {
-        const img = new Image();
-        img.src = `${FRAME_DIRECTORY}${String(i).padStart(5, '0')}.png`;
-        
-        // As soon as the first frame is downloaded, we mark the hero as loaded to unblock the page
-        if (i === 1) {
-          img.onload = () => setIsLoaded(true);
-          img.onerror = () => setIsLoaded(true); // Don't hang if missing
+    let active = true;
+    let fallbackRendered = false;
+
+    const loadImage = (index: number): Promise<void> => {
+      return new Promise((resolve) => {
+        if (imagesRef.current[index]) {
+          resolve();
+          return;
         }
-        
-        newImages.push(img);
-      }
-      
-      // Set the images array immediately so drawFrame has a reference to all objects
-      setImages(newImages);
+        const img = new Image();
+        img.src = `${FRAME_DIRECTORY}${String(index + 1).padStart(5, '0')}.png`;
+        img.onload = () => {
+          if (active) {
+            imagesRef.current[index] = img;
+            // If the canvas is waiting for the very first frame to start existing, trigger re-render
+            if (!fallbackRendered && index === 0) {
+              setIsLoaded(true);
+              fallbackRendered = true;
+              // Manually draw first frame if canvas is ready
+              requestAnimationFrame(() => drawFrame(frameIndex.get()));
+            }
+          }
+          resolve();
+        };
+        img.onerror = () => resolve();
+      });
     };
 
-    preloadImages();
-  }, []);
+    const runPreloader = async () => {
+      // 1. Load First Frame IMMEDIATELY to unblock UI
+      await loadImage(0);
+      if (!active) return;
+      setIsLoaded(true);
+
+      // 2. Load next few frames quickly to ensure initial scroll is smooth
+      for (let i = 1; i <= 10; i++) {
+        await loadImage(i);
+      }
+
+      // 3. Sequentially load the rest in the background
+      for (let i = 11; i < TOTAL_FRAMES; i++) {
+        if (!active) break;
+        await loadImage(i);
+        // Small delay to prevent network/main thread jamming
+        await new Promise(r => setTimeout(r, 10)); 
+      }
+    };
+
+    runPreloader();
+
+    return () => { active = false; };
+  }, [frameIndex]);
 
   // Drawing logic
   const drawFrame = useCallback((index: number) => {
     const canvas = canvasRef.current;
-    if (!canvas || images.length === 0) return;
+    if (!canvas) return;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -67,22 +95,39 @@ export const ScrollytellingHero = () => {
     ctx.imageSmoothingQuality = 'high';
 
     let targetIndex = Math.floor(index);
-    let img = images[targetIndex];
-    if (!img) return;
+    let img = imagesRef.current[targetIndex];
 
-    // Fallback logic: if the target frame hasn't finished downloading (e.g., fast scrolling),
-    // we find the closest previous frame that IS loaded to prevent flashing/blanking.
-    if (!img.complete || img.naturalWidth === 0) {
+    // Priority Loading: If the user scrolls here but it's not loaded, 
+    // trigger a background network fetch for this specific image right away.
+    if (!img) {
+      const tempImg = new Image();
+      tempImg.src = `${FRAME_DIRECTORY}${String(targetIndex + 1).padStart(5, '0')}.png`;
+    }
+
+    // Fallback logic: find closest previous frame that IS loaded
+    if (!img || !img.complete || img.naturalWidth === 0) {
+      // Search backwards
+      let found = false;
       for (let i = targetIndex - 1; i >= 0; i--) {
-        if (images[i] && images[i].complete && images[i].naturalWidth > 0) {
-          img = images[i];
+        if (imagesRef.current[i] && imagesRef.current[i].complete && imagesRef.current[i].naturalWidth > 0) {
+          img = imagesRef.current[i];
+          found = true;
           break;
+        }
+      }
+      // If we somehow didn't find one backwards, search forwards
+      if (!found) {
+        for (let i = targetIndex + 1; i < TOTAL_FRAMES; i++) {
+          if (imagesRef.current[i] && imagesRef.current[i].complete && imagesRef.current[i].naturalWidth > 0) {
+            img = imagesRef.current[i];
+            break;
+          }
         }
       }
     }
 
-    // If we couldn't find ANY loaded frame (should be impossible since frame 1 is guaranteed)
-    if (!img.complete || img.naturalWidth === 0) return;
+    // If STILL no valid image, bail out
+    if (!img || !img.complete || img.naturalWidth === 0) return;
 
     // Clear canvas
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -100,12 +145,11 @@ export const ScrollytellingHero = () => {
     // Center horizontally perfectly
     const x = (canvasWidth - newWidth) / 2;
     
-    // Instead of perfect vertical centering which cuts off the top on wide screens, 
-    // we align it closer to the top (e.g., 20% from the top) so the garments are visible.
+    // Position closer to the top so garments are visible on wide screens
     const y = (canvasHeight - newHeight) * 0.15; 
 
     ctx.drawImage(img, x, y, newWidth, newHeight);
-  }, [images]);
+  }, []);
 
   // Handle Resize
   const setCanvasSize = useCallback(() => {
@@ -130,7 +174,7 @@ export const ScrollytellingHero = () => {
     setCanvasSize();
     window.addEventListener('resize', setCanvasSize);
     return () => window.removeEventListener('resize', setCanvasSize);
-  }, [isLoaded, images, setCanvasSize]);
+  }, [setCanvasSize]);
 
   return (
     <div ref={containerRef} className="relative h-[600vh] bg-[#f5f5f0]">
