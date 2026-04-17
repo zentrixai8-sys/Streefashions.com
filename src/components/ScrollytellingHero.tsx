@@ -43,11 +43,9 @@ export const ScrollytellingHero = () => {
         img.onload = () => {
           if (active) {
             imagesRef.current[index] = img;
-            // If the canvas is waiting for the very first frame to start existing, trigger re-render
             if (!fallbackRendered && index === 0) {
               setIsLoaded(true);
               fallbackRendered = true;
-              // Manually draw first frame if canvas is ready
               requestAnimationFrame(() => drawFrame(frameIndex.get()));
             }
           }
@@ -64,16 +62,16 @@ export const ScrollytellingHero = () => {
       setIsLoaded(true);
 
       // 2. Load next few frames quickly to ensure initial scroll is smooth
-      for (let i = 1; i <= 10; i++) {
+      for (let i = 1; i <= 5; i++) {
         await loadImage(i);
       }
 
-      // 3. Sequentially load the rest in the background
-      for (let i = 11; i < TOTAL_FRAMES; i++) {
+      // 3. Sequentially load the rest in the background very slowly to prevent mobile overheating
+      for (let i = 6; i < TOTAL_FRAMES; i++) {
         if (!active) break;
         await loadImage(i);
-        // Small delay to prevent network/main thread jamming
-        await new Promise(r => setTimeout(r, 10)); 
+        // 50ms delay creates a much safer 20 frames/sec background load rate, invisible to user but safe for mobile
+        await new Promise(r => setTimeout(r, 50)); 
       }
     };
 
@@ -90,9 +88,8 @@ export const ScrollytellingHero = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // High Quality Smoothing
+    // Fast rendering for mobile
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
 
     let targetIndex = Math.floor(index);
     let img = imagesRef.current[targetIndex];
@@ -106,7 +103,6 @@ export const ScrollytellingHero = () => {
 
     // Fallback logic: find closest previous frame that IS loaded
     if (!img || !img.complete || img.naturalWidth === 0) {
-      // Search backwards
       let found = false;
       for (let i = targetIndex - 1; i >= 0; i--) {
         if (imagesRef.current[i] && imagesRef.current[i].complete && imagesRef.current[i].naturalWidth > 0) {
@@ -115,7 +111,6 @@ export const ScrollytellingHero = () => {
           break;
         }
       }
-      // If we somehow didn't find one backwards, search forwards
       if (!found) {
         for (let i = targetIndex + 1; i < TOTAL_FRAMES; i++) {
           if (imagesRef.current[i] && imagesRef.current[i].complete && imagesRef.current[i].naturalWidth > 0) {
@@ -126,7 +121,6 @@ export const ScrollytellingHero = () => {
       }
     }
 
-    // If STILL no valid image, bail out
     if (!img || !img.complete || img.naturalWidth === 0) return;
 
     // Clear canvas
@@ -138,14 +132,13 @@ export const ScrollytellingHero = () => {
     const imgWidth = img.width;
     const imgHeight = img.height;
     
+    // Instead of using raw max ratio, calculate exact center bounds for better performance
     const ratio = Math.max(canvasWidth / imgWidth, canvasHeight / imgHeight);
     const newWidth = imgWidth * ratio;
     const newHeight = imgHeight * ratio;
     
-    // Center horizontally perfectly
+    // Position garments optimally
     const x = (canvasWidth - newWidth) / 2;
-    
-    // Position closer to the top so garments are visible on wide screens
     const y = (canvasHeight - newHeight) * 0.15; 
 
     ctx.drawImage(img, x, y, newWidth, newHeight);

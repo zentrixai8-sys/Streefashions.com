@@ -203,6 +203,31 @@ const Navbar = ({
   );
 };
 
+// --- Helper Components ---
+
+const ImgWithFade = ({ src, alt, className, onClick, ...props }: any) => {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <>
+      {/* Skeleton / Shimmer placeholder while loading */}
+      {!loaded && (
+        <div className="absolute inset-0 bg-brand-gray/50 animate-pulse" />
+      )}
+      <motion.img 
+        src={src}
+        alt={alt}
+        initial={{ opacity: 0, scale: 1.05 }}
+        animate={{ opacity: loaded ? 1 : 0, scale: loaded ? 1 : 1.05 }}
+        transition={{ duration: 1, ease: 'easeOut' }}
+        onLoad={() => setLoaded(true)}
+        className={className}
+        onClick={onClick}
+        {...props}
+      />
+    </>
+  );
+};
+
 // Old Hero removed for ScrollytellingHero integration
 
 const FeaturedCollection = ({ 
@@ -252,7 +277,7 @@ const FeaturedCollection = ({
               className="group"
             >
               <div className="relative overflow-hidden aspect-[3/4] bg-brand-gray mb-8 rounded-[2rem] shadow-sm hover:shadow-2xl transition-shadow duration-500 cursor-pointer">
-                <img 
+                <ImgWithFade 
                   src={product.image} 
                   alt={product.name} 
                   className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110"
